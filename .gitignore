@@ -1,0 +1,4 @@
+.DS_Store
+test-captcha*
+__pycache__/
+*.pt

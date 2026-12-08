@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>VTOP Auto Login - Settings</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 560px; margin: 32px auto; padding: 0 16px; color: #222; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 16px; margin-top: 28px; }
+    label { display: block; margin: 12px 0 4px; font-weight: 600; }
+    input[type=text], input[type=password], input[type=email] { width: 100%; padding: 8px; box-sizing: border-box; }
+    button { margin-top: 14px; padding: 8px 14px; cursor: pointer; }
+    .hint { color: #666; font-size: 13px; }
+    .status { margin-top: 10px; padding: 8px; border-radius: 6px; background: #f1f5f9; }
+    .ok { background: #dcfce7; } .bad { background: #fee2e2; }
+    .method-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-top: 12px; }
+    .method-card.active { border-color: #2563eb; background: #eff6ff; }
+  </style>
+</head>
+<body>
+  <h1>VTOP Auto Login</h1>
+  <p class="hint">Everything here is saved only in this browser on this device.</p>
+
+  <h2>1. Your VTOP login</h2>
+  <label for="username">Username (registration number)</label>
+  <input id="username" type="text" autocomplete="off">
+  <label for="password">Password</label>
+  <input id="password" type="password" autocomplete="off">
+  <label><input id="autoLogin" type="checkbox" checked> Log in automatically whenever I open VTOP</label>
+  <button id="saveLogin">Save</button>
+
+  <h2 id="otpHeading">2. Read the OTP automatically</h2>
+
+  <div id="feedPane" class="method-card active">
+    <p class="hint"><b>Nothing to set up.</b> The extension reads the VTOP OTP email from your college Gmail inbox,
+      using the Gmail sign-in already in this browser. Just stay signed in to your
+      <b>@vitapstudent.ac.in</b> account at <a href="https://mail.google.com" target="_blank">mail.google.com</a>.</p>
+    <div id="feedStatus" class="status">Checking…</div>
+    <button id="testFeed">Test</button>
+  </div>
+
+  <details id="backupPane" style="margin-top:20px">
+  <summary>Backup method (only if the automatic one doesn't work for you)</summary>
+
+  <!-- Method A: chrome.identity (shown when developer configured oauth2 in manifest) -->
+  <div id="identityPane" class="method-card" hidden>
+    <p class="hint"><b>One-click setup:</b> Connect your college Gmail and the extension reads your OTP emails automatically.</p>
+    <button id="connectIdentity">Connect Gmail</button>
+    <button id="disconnectIdentity" hidden>Disconnect</button>
+    <button id="testIdentity" hidden>Test</button>
+  </div>
+
+  <!-- Method B: Apps Script (shown when chrome.identity not available) -->
+  <div id="scriptPane" class="method-card" hidden>
+    <p class="hint"><b>Setup (about 3 minutes):</b></p>
+    <ol class="hint">
+      <li>Click <b>Copy script</b>.</li>
+      <li>Open <a href="https://script.google.com/home/projects/create" target="_blank">script.google.com</a>
+        while signed in to your <b>college</b> account. Delete what's there and paste.</li>
+      <li>Click <b>Deploy &rarr; New deployment</b> &rarr; gear icon &rarr; <b>Web app</b>.
+        Set "Execute as" to <b>Me</b> and "Who has access" to <b>Anyone</b>. Click <b>Deploy</b>, then <b>Authorize access</b> and allow.</li>
+      <li>Copy the <b>Web app URL</b> (ends in <code>/exec</code>), paste it below, then click <b>Save &amp; Test</b>.</li>
+    </ol>
+    <button id="copyScript">Copy script</button>
+    <label for="otpUrl">Web app URL</label>
+    <input id="otpUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec">
+    <button id="saveScript">Save &amp; Test</button>
+  </div>
+
+  <div id="status" class="status">Checking…</div>
+
+  <details id="manualOAuthPane" style="margin-top:28px" hidden>
+    <summary>Advanced: use your own Google Cloud OAuth</summary>
+    <p class="hint">Only if the above methods don't work. You need a Google Cloud project with Gmail API enabled.</p>
+    <label for="gmailAddress">College email that gets the OTP</label>
+    <input id="gmailAddress" type="email" placeholder="you@vitapstudent.ac.in">
+    <label for="clientId">OAuth Client ID</label>
+    <input id="clientId" type="text" autocomplete="off">
+    <label for="clientSecret">OAuth Client secret</label>
+    <input id="clientSecret" type="password" autocomplete="off">
+    <button id="connectManual">Connect Gmail</button>
+    <button id="disconnectManual">Disconnect Gmail</button>
+  </details>
+
+  </details>
+
+  <script src="options.js"></script>
+</body>
+</html>

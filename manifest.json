@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "VTOP Auto Login (VIT-AP)",
+  "version": "0.2.0",
+  "description": "One click to VTOP: fills your login and solves the captcha.",
+  "permissions": ["storage", "tabs", "identity"],
+  "oauth2": {
+    "client_id": "DEVELOPER_FILLS_THIS_IN.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/gmail.readonly"]
+  },
+  "host_permissions": [
+    "https://vtop.vitap.ac.in/*",
+    "https://oauth2.googleapis.com/*",
+    "https://gmail.googleapis.com/*",
+    "https://mail.google.com/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://vtop.vitap.ac.in/vtop/*"],
+      "js": ["captcha-model.js", "captcha-solver.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Open VTOP and log in"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+V" },
+      "description": "Open VTOP and log in"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": { "id": "vtop-auto-login@local" }
+  }
+}
