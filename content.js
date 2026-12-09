@@ -79,7 +79,8 @@
     for (let round = 0; round < 2; round++) {
       let res;
       try {
-        res = await chrome.runtime.sendMessage({ type: "getOtp", since, timeoutMs: 90000 });
+        // Up to ~3 minutes (the OTP's lifetime), which leaves time to sign in to Gmail if needed.
+        res = await chrome.runtime.sendMessage({ type: "getOtp", since, timeoutMs: 170000 });
       } catch (err) {
         res = { ok: false, error: String(err) };
       }
