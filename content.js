@@ -90,7 +90,10 @@
       }
       if (tried.has(res.otp)) break; // no newer OTP than the one that was rejected
       tried.add(res.otp);
+      // Remember any message already on screen, so only a new one counts as a rejection.
+      const errBefore = (($("#otpErrorMsg") || {}).textContent || "").trim();
       setValue(otpInput, res.otp);
+      log("OTP read from email:", JSON.stringify(res.otp));
       banner("OTP " + res.otp + " entered, verifying…");
       const verifyBtn = [...document.querySelectorAll("#otpContent button, #otpContent input[type=button]")].find(
         (b) => /submitSecurityOtp/.test(b.getAttribute("onclick") || "") || /verify|submit/i.test(b.textContent || b.value || "")
@@ -98,17 +101,22 @@
       if (verifyBtn) verifyBtn.click();
       else otpInput.dispatchEvent(new KeyboardEvent("keypress", { key: "Enter", bubbles: true }));
 
-      // Success navigates away. If VTOP rejects it, it shows #otpErrorMsg and clears the box.
-      for (let i = 0; i < 40; i++) {
+      // Success navigates away. If VTOP rejects it, it shows a new #otpErrorMsg. VTOP can be
+      // slow, so give it up to 20 seconds before deciding.
+      let vtopSaid = "";
+      for (let i = 0; i < 80; i++) {
         await sleep(250);
         const err = $("#otpErrorMsg");
-        if (err && visible(err) && err.textContent.trim()) {
-          log("OTP rejected:", err.textContent.trim());
+        const text = err && visible(err) ? err.textContent.trim() : "";
+        if (text && text !== errBefore) {
+          vtopSaid = text;
+          log("OTP rejected:", text);
           break;
         }
       }
       if (!visible(otpInput)) return;
-      banner("VTOP rejected that OTP, looking for a newer one…", true);
+      banner("tried OTP \"" + res.otp + "\"" + (vtopSaid ? ", VTOP said: " + vtopSaid : ", no answer from VTOP") +
+        ". Looking for a newer one…", true);
       await sleep(3000);
     }
     banner("OTP didn't work automatically. Type it from your email.", true);

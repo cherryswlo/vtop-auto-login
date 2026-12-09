@@ -244,8 +244,36 @@ async function cacheAccessToken(data) {
 
 // ---------- finding the OTP ----------
 
+// The OTP can be any length (4-16) and may mix letters, digits and symbols, e.g. "482913",
+// "8301749265" or "aB#9x!2". We look for a label like "OTP" or "One-Time Password" and take
+// the first code-looking word after it, skipping filler words such as "for VTOP login is".
+const OTP_LABEL = /one[\s-]*time[\s-]*password|\botp\b|pass\s*code|verification\s+code|security\s+code/gi;
+const OTP_FILLER = /^(is|are|was|for|to|of|your|the|a|vtop|login|log|in|here|below|code)$/i;
+
+function looksLikeCode(word) {
+  if (word.length < 4 || word.length > 16 || OTP_FILLER.test(word)) return false;
+  return /\d/.test(word) ||                         // has a digit: 482913, Ab3xQ9
+    /[^A-Za-z0-9]/.test(word) ||                    // has a symbol: aB#xQ!
+    (/^[A-Z]+$/.test(word) && word.length >= 5);    // all capitals: QWERTY
+}
+
 function extractOtp(text) {
-  const m = /One-Time Password\D{0,20}(\d{6})/i.exec(text) || /\b(\d{6})\b/.exec(text);
+  // VTOP's own email: "...Your One-Time Password MKY+9!nAx ⏱ Expires in 3 minutes".
+  // Take the code exactly as written, since it can start or end with any symbol.
+  const exact = /Your One-Time Password\s+(\S{4,16})\s+(?:⏱|Expires)/i.exec(text);
+  if (exact) return exact[1];
+  for (const label of text.matchAll(OTP_LABEL)) {
+    const after = text.slice(label.index + label[0].length).split(/\s+/).slice(0, 8);
+    for (let word of after) {
+      // Drop separators in front ("OTP: 1234", "OTP-1234") and sentence punctuation after.
+      word = word.replace(/^[:=\-–—"'(]+/, "").replace(/["')]*[.,;]?["')]*$/, "");
+      if (!word) continue;
+      if (looksLikeCode(word)) return word;
+      if (!OTP_FILLER.test(word)) break; // a real word like "valid": this label isn't the code
+    }
+  }
+  // No label found: fall back to the first standalone number of 4 to 12 digits.
+  const m = /(?:^|\s)(\d{4,12})(?=$|\s|[.,;])/.exec(text);
   return m ? m[1] : null;
 }
 
@@ -294,12 +322,21 @@ function xmlTag(xml, name) {
   return m ? m[1] : "";
 }
 
+// Turns "&lt;" back into "<" and so on. Gmail sometimes escapes the preview twice
+// ("&amp;#39;"), so keep decoding until nothing changes. That matters now that an OTP can
+// contain symbols like & < > ' ".
 function xmlText(s) {
-  return s
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&amp;/g, "&");
+  s = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  for (let i = 0; i < 3; i++) {
+    const before = s;
+    s = s
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/&amp;/g, "&");
+    if (s === before) break;
+  }
+  return s;
 }
 
 // Returns { account, entries } for signed-in account slot n, or null if there is no feed there.
