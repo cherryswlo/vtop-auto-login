@@ -34,7 +34,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     connectGmail: () => connectGmail(),
     gmailStatus: () => gmailStatus(),
     disconnectGmail: () => disconnectGmail(),
-    getOtp: () => waitForOtp(msg.since, msg.timeoutMs),
+    getOtp: () => waitForOtp(msg.since, msg.timeoutMs, _sender.tab && _sender.tab.id),
     testOtp: () => waitForOtp(Date.now() - 24 * 3600 * 1000, 1),
     getOtpMethod: () => Promise.resolve(getOtpMethodSync()),
     feedStatus: () => feedStatus(),
@@ -52,7 +52,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 function hasChromeIdentity() {
   try {
     const manifest = chrome.runtime.getManifest();
-    return !!(chrome.identity && chrome.identity.getAuthToken && manifest.oauth2 && manifest.oauth2.client_id);
+    const clientId = manifest.oauth2 && manifest.oauth2.client_id;
+    // The manifest ships with a placeholder ID; that doesn't count as set up.
+    return !!(chrome.identity && chrome.identity.getAuthToken && clientId && !/DEVELOPER_FILLS_THIS_IN/.test(clientId));
   } catch { return false; }
 }
 
@@ -407,8 +409,46 @@ async function listFeeds() {
   return feeds;
 }
 
-async function findOtpViaFeed(since) {
-  for (const feed of await listFeeds()) {
+// ---------- signing in to the college Gmail when it's missing ----------
+// An extension only sees the Chrome profile it's installed in; it can't open or read another
+// profile. But one profile can hold several Google accounts, so if the college account isn't
+// signed in here, we open Google's "add another account" page in a new tab. Nothing else in
+// the profile changes. Once the account shows up we close that tab and go back to VTOP.
+
+const ADD_ACCOUNT_URL = "https://accounts.google.com/AddSession?service=mail&continue=" +
+  encodeURIComponent("https://mail.google.com/mail/");
+
+async function openCollegeSignIn(vtopTabId) {
+  const { signInTabId } = await chrome.storage.session.get("signInTabId");
+  if (signInTabId != null) {
+    try { await chrome.tabs.get(signInTabId); return; } catch {} // still open, don't open another
+  }
+  const tab = await chrome.tabs.create({ url: ADD_ACCOUNT_URL, active: true });
+  await chrome.storage.session.set({ signInTabId: tab.id, signInReturnTo: vtopTabId ?? null });
+}
+
+async function closeCollegeSignIn() {
+  const { signInTabId, signInReturnTo } = await chrome.storage.session.get(["signInTabId", "signInReturnTo"]);
+  if (signInTabId == null) return;
+  await chrome.storage.session.remove(["signInTabId", "signInReturnTo"]);
+  try { await chrome.tabs.remove(signInTabId); } catch {}
+  if (signInReturnTo != null) {
+    try { await chrome.tabs.update(signInReturnTo, { active: true }); } catch {}
+  }
+}
+
+async function findOtpViaFeed(since, vtopTabId) {
+  const feeds = await listFeeds();
+  if (!feeds.some((f) => COLLEGE_DOMAIN.test(f.account))) {
+    // Not signed in to the college Gmail here: open the sign-in tab and keep waiting.
+    // waitForOtp calls us again every few seconds, so the OTP is picked up once you sign in.
+    await openCollegeSignIn(vtopTabId);
+    throw new Error(
+      "Your @vitapstudent.ac.in Gmail isn't signed in to this browser. Sign in using the tab that opened, then try again."
+    );
+  }
+  await closeCollegeSignIn();
+  for (const feed of feeds) {
     const otp = otpFromFeed(feed, since);
     if (otp) {
       await chrome.storage.local.set({ feedIndex: feed.n, feedAccount: feed.account });
@@ -425,13 +465,13 @@ async function feedStatus() {
   return { college: college ? college.account : "", accounts: feeds.map((f) => f.account) };
 }
 
-async function waitForOtp(since, timeoutMs = 120000) {
+async function waitForOtp(since, timeoutMs = 120000, vtopTabId) {
   const { otpUrl } = await chrome.storage.local.get("otpUrl");
   const canUseGmailApi = hasChromeIdentity() || !!(await chrome.storage.local.get("refreshToken")).refreshToken;
 
   // The inbox feed needs no setup, so it always runs. The Apps Script / Gmail API methods
   // run alongside it if they've been set up, in case the feed is unavailable.
-  const methods = [findOtpViaFeed];
+  const methods = [(s) => findOtpViaFeed(s, vtopTabId)];
   if (otpUrl) methods.push((s) => findOtpViaScript(otpUrl, s));
   if (canUseGmailApi) methods.push(findOtpSince);
 
