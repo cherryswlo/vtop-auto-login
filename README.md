@@ -39,7 +39,14 @@ Done. Click the icon whenever you want to open VTOP.
 
 ## The OTP step
 
-Sometimes VTOP asks for a one-time password sent to your college email. For now, you type that code in yourself. Filling it in from Gmail automatically is being worked on.
+Sometimes VTOP asks for a one-time password (OTP) sent to your college email. The extension fills it in for you.
+
+- It reads the OTP email from your @vitapstudent.ac.in Gmail, using the Gmail sign-in already in this browser. There's nothing to set up.
+- Not signed in to your college Gmail in this browser? A sign-in tab opens. Sign in, and it carries on.
+- It waits up to 3 minutes for the email to arrive.
+- Leave the OTP email unopened. The extension can only see unread mail.
+
+If it can't find the code, you can still type it in yourself.
 
 ## Updating
 
